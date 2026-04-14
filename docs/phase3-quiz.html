@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 3 · 微服务拆分 · 交互式学习</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --text: #e6edf3; --text-muted: #8b949e; --text-dim: #484f58;
+    --accent: #58a6ff; --accent-bg: rgba(56,139,253,.15);
+    --green: #3fb950; --green-bg: rgba(46,160,67,.15);
+    --red: #f85149; --red-bg: rgba(248,81,73,.15);
+    --orange: #d29922; --orange-bg: rgba(187,128,9,.15);
+    --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.6; max-width: 900px; margin: 0 auto; padding: 24px;
+  }
+  h1 { font-size: 28px; margin-bottom: 8px; }
+  h2 { font-size: 22px; margin: 32px 0 16px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  h3 { font-size: 17px; margin: 20px 0 10px; color: var(--text); }
+  p, li { color: var(--text); margin-bottom: 8px; }
+  code {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 2px 6px; font-size: 13px;
+    font-family: 'SF Mono', 'Fira Code', monospace; color: var(--accent);
+  }
+  pre {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; overflow-x: auto;
+    font-size: 13px; line-height: 1.5; margin: 12px 0;
+    font-family: 'SF Mono', 'Fira Code', monospace; color: var(--text);
+  }
+  pre .kw { color: #ff7b72; } pre .fn { color: #d2a8ff; }
+  pre .str { color: #a5d6ff; } pre .cmt { color: var(--text-dim); }
+  pre .type { color: #79c0ff; } pre .num { color: #79c0ff; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 24px; }
+  .nav-btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-muted); padding: 6px 14px; border-radius: 20px;
+    cursor: pointer; font-size: 13px; transition: all .2s;
+  }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .nav-btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .progress-bar { background: var(--surface); border-radius: 8px; height: 8px; margin: 16px 0; overflow: hidden; }
+  .progress-fill { background: var(--green); height: 100%; border-radius: 8px; transition: width .4s ease; }
+  .progress-text { font-size: 13px; color: var(--text-muted); text-align: right; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px; margin: 12px 0;
+  }
+  .card-title { font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; display: inline-block; }
+  .tag-go { background: var(--accent-bg); color: var(--accent); }
+  .tag-arch { background: var(--green-bg); color: var(--green); }
+  .tag-mq { background: var(--orange-bg); color: var(--orange); }
+  .tag-grpc { background: rgba(188,140,255,.15); color: var(--purple); }
+  .quiz { margin: 16px 0; }
+  .quiz-q { font-weight: 600; margin-bottom: 12px; font-size: 15px; }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-opt {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px; cursor: pointer;
+    transition: all .2s; font-size: 14px;
+  }
+  .quiz-opt:hover:not(.answered) { border-color: var(--accent); background: var(--accent-bg); }
+  .quiz-opt.correct { border-color: var(--green); background: var(--green-bg); }
+  .quiz-opt.wrong { border-color: var(--red); background: var(--red-bg); }
+  .quiz-opt.answered { cursor: default; }
+  .quiz-explain {
+    margin-top: 12px; padding: 12px 16px; border-radius: 8px;
+    font-size: 13px; display: none; line-height: 1.6;
+  }
+  .quiz-explain.show { display: block; }
+  .quiz-explain.correct-explain { background: var(--green-bg); border: 1px solid rgba(46,160,67,.3); }
+  .quiz-explain.wrong-explain { background: var(--red-bg); border: 1px solid rgba(248,81,73,.3); }
+  .match-game { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .match-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; cursor: pointer;
+    font-size: 13px; text-align: center; transition: all .2s;
+  }
+  .match-item:hover { border-color: var(--accent); }
+  .match-item.selected { border-color: var(--accent); background: var(--accent-bg); }
+  .match-item.matched { border-color: var(--green); background: var(--green-bg); cursor: default; opacity: .7; }
+  .match-item.wrong-match { border-color: var(--red); background: var(--red-bg); animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-4px); } }
+  .code-challenge { margin: 16px 0; }
+  .code-input {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 12px; border-radius: 8px;
+    font-family: 'SF Mono', monospace; font-size: 14px; resize: vertical; min-height: 44px;
+  }
+  .code-input:focus { outline: none; border-color: var(--accent); }
+  .check-btn {
+    background: var(--accent); color: #fff; border: none;
+    padding: 8px 20px; border-radius: 6px; cursor: pointer;
+    font-size: 14px; margin-top: 8px; font-weight: 500;
+  }
+  .check-btn:hover { opacity: .9; }
+  .code-result { margin-top: 8px; font-size: 13px; padding: 8px 12px; border-radius: 6px; display: none; }
+  .diagram {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px; margin: 16px 0;
+    font-family: 'SF Mono', monospace; font-size: 13px;
+    line-height: 1.4; overflow-x: auto; white-space: pre; color: var(--text-muted);
+  }
+  .diagram .highlight { color: var(--accent); font-weight: 600; }
+  .scoreboard {
+    background: linear-gradient(135deg, rgba(56,139,253,.1), rgba(188,140,255,.1));
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 24px; text-align: center; margin: 24px 0;
+  }
+  .score-big { font-size: 48px; font-weight: 700; color: var(--accent); }
+  .score-label { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+  .score-detail { display: flex; justify-content: center; gap: 32px; margin-top: 16px; }
+  .score-item { text-align: center; }
+  .score-item .num { font-size: 24px; font-weight: 600; }
+  .score-item .label { font-size: 12px; color: var(--text-muted); }
+  .restart-btn { background: var(--accent); color: #fff; border: none; padding: 10px 28px; border-radius: 8px; cursor: pointer; font-size: 14px; margin-top: 20px; font-weight: 500; }
+  .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+  @media (max-width: 600px) { body { padding: 16px; } .match-game { grid-template-columns: 1fr; } h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+
+<h1>Phase 3 · 微服务拆分 · 交互式学习</h1>
+<p class="subtitle">覆盖 gRPC/Protobuf、消息队列、Go 并发、微服务架构 — 共 5 个模块</p>
+
+<div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+<div class="progress-text" id="progressText">0 / 5 模块完成</div>
+
+<div class="nav" id="nav"></div>
+
+<!-- ==================== Module 1: gRPC & Protobuf ==================== -->
+<div class="section" id="sec-0">
+<h2>一、gRPC 与 Protocol Buffers</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-grpc">gRPC</span> Proto 文件：服务间的"接口契约"</div>
+  <pre><span class="cmt">// 定义微服务提供的方法（类似 TypeScript 的 .d.ts）</span>
+<span class="kw">service</span> <span class="type">ShortenerService</span> {
+  <span class="kw">rpc</span> <span class="fn">CreateShortURL</span>(<span class="type">CreateRequest</span>) <span class="kw">returns</span> (<span class="type">CreateResponse</span>);
+  <span class="kw">rpc</span> <span class="fn">ResolveShortURL</span>(<span class="type">ResolveRequest</span>) <span class="kw">returns</span> (<span class="type">ResolveResponse</span>);
+}
+
+<span class="cmt">// 消息类型（类似 TypeScript 的 interface）</span>
+<span class="kw">message</span> <span class="type">CreateRequest</span> {
+  <span class="type">string</span> original_url = <span class="num">1</span>;  <span class="cmt">// 字段编号（不是值！）</span>
+}
+
+<span class="cmt">// 字段编号用于二进制序列化，比 JSON 的字符串 key 更紧凑</span></pre>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q1: gRPC 用 Protobuf 而非 JSON，最大的优势是什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">人类可读性更好</div>
+    <div class="quiz-opt" data-correct="true">二进制序列化，比 JSON 快 3-10 倍，体积更小</div>
+    <div class="quiz-opt" data-correct="false">浏览器原生支持</div>
+    <div class="quiz-opt" data-correct="false">不需要定义类型</div>
+  </div>
+  <div class="quiz-explain">Protobuf 用二进制格式序列化数据（JSON 是文本格式）。二进制格式跳过了字段名的重复传输（用编号代替），序列化/反序列化速度快 3-10 倍，数据体积小 3-5 倍。缺点是人类不可直接阅读。</div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q2: Proto 文件中 <code>string original_url = 1</code> 的 <code>1</code> 是什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">字段的默认值</div>
+    <div class="quiz-opt" data-correct="false">字段在 struct 中的位置</div>
+    <div class="quiz-opt" data-correct="true">字段编号（用于二进制序列化，一旦定义不能修改）</div>
+    <div class="quiz-opt" data-correct="false">字段的版本号</div>
+  </div>
+  <div class="quiz-explain">字段编号是 Protobuf 的核心机制。序列化时用编号而非字段名标识数据，所以更紧凑。一旦发布后编号不能修改，否则旧版本客户端会解析错误。可以新增编号，但不能复用已删除的编号。</div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q3: 微服务间通信，以下哪种方式适合"对外 API"场景？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="true">REST（JSON + HTTP/1.1）— 浏览器兼容、可读性好</div>
+    <div class="quiz-opt" data-correct="false">gRPC（Protobuf + HTTP/2）— 浏览器不直接支持</div>
+    <div class="quiz-opt" data-correct="false">消息队列（Kafka）— 不适合同步请求</div>
+    <div class="quiz-opt" data-correct="false">WebSocket — 不适合请求-响应模式</div>
+  </div>
+  <div class="quiz-explain">REST 是对外 API 的最佳选择：浏览器原生支持、人类可读、开发者友好。gRPC 适合微服务内部通信（性能好但浏览器不直接支持，需要 gRPC-Web 代理）。</div>
+</div>
+</div>
+
+<!-- ==================== Module 2: 消息队列 & Channel ==================== -->
+<div class="section" id="sec-1">
+<h2>二、消息队列与 Go Channel</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-mq">MQ</span> 异步事件处理架构</div>
+  <div class="diagram">
+<span class="highlight">同步方案（有问题 ❌）</span>
+用户点击 → Resolve → 写 DB(统计) → 302 跳转
+                      ↑ 增加 5-10ms 延迟
+                      ↑ 统计 DB 故障 → 跳转失败
+
+<span class="highlight">异步方案（本项目 ✅）</span>
+用户点击 → Resolve → 302 跳转（立即返回）
+                 ↓
+          RecordClick(非阻塞)
+                 ↓
+          channel ← Event → Worker → 更新计数
+          <span class="cmt">(模拟 Kafka)     (消费者)     (内存统计)</span>
+  </div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q4: 为什么点击统计用异步方式，而不是同步写数据库？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">异步代码写起来更简单</div>
+    <div class="quiz-opt" data-correct="false">Go 不支持同步写数据库</div>
+    <div class="quiz-opt" data-correct="true">跳转延迟更低 + 统计故障不影响跳转（故障隔离）</div>
+    <div class="quiz-opt" data-correct="false">异步可以减少数据库连接数</div>
+  </div>
+  <div class="quiz-explain">异步的核心价值：1) 跳转立即返回，不等统计处理完（低延迟）；2) 即使统计模块挂了，跳转不受影响（故障隔离）。这是"可以容忍少量数据丢失的场景"的典型做法。</div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q5: Go channel 满了（缓冲区已满），发送方会怎样？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">自动扩容缓冲区</div>
+    <div class="quiz-opt" data-correct="false">丢弃最早的消息</div>
+    <div class="quiz-opt" data-correct="true">阻塞等待，直到有消费者取走一条消息</div>
+    <div class="quiz-opt" data-correct="false">直接 panic</div>
+  </div>
+  <div class="quiz-explain">Go channel 的默认行为是阻塞发送。如果不希望阻塞（比如跳转接口不能等），可以用 <code>select + default</code> 实现非阻塞发送：channel 满了就走 default 分支（丢弃事件）。本项目就用了这种模式。</div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q6: Go channel 和 Kafka 的核心区别是？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">channel 性能更差</div>
+    <div class="quiz-opt" data-correct="true">channel 仅限单进程内通信，进程重启数据丢失；Kafka 跨进程且持久化</div>
+    <div class="quiz-opt" data-correct="false">channel 不支持多消费者</div>
+    <div class="quiz-opt" data-correct="false">Kafka 只能用 Java</div>
+  </div>
+  <div class="quiz-explain">channel 是进程内的通信机制，类似"内存里的管道"。Kafka 是分布式消息系统，消息持久化到磁盘，支持跨机器通信。channel 适合单体内模块解耦，Kafka 适合微服务间通信。</div>
+</div>
+
+<h3>填空题：Channel 操作</h3>
+<div class="code-challenge">
+  <p>创建缓冲大小为 1000 的 ClickEvent channel：</p>
+  <input class="code-input" id="fill1" placeholder="ch := make(___)" />
+  <button class="check-btn" onclick="checkFill('fill1','chan,ClickEvent,1000','make(chan ClickEvent, 1000)')">检查</button>
+  <div class="code-result" id="fill1-result"></div>
+</div>
+
+<div class="code-challenge">
+  <p>从 channel 接收一个事件：</p>
+  <input class="code-input" id="fill2" placeholder="event := ___" />
+  <button class="check-btn" onclick="checkFill('fill2','<-','event := <-ch 或 event, ok := <-ch')">检查</button>
+  <div class="code-result" id="fill2-result"></div>
+</div>
+</div>
+
+<!-- ==================== Module 3: Go 并发 ==================== -->
+<div class="section" id="sec-2">
+<h2>三、Go 并发编程</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-go">Go</span> goroutine — 轻量级线程</div>
+  <pre><span class="cmt">// 启动一个 goroutine（~2KB 栈内存，可轻松创建数万个）</span>
+<span class="kw">go</span> <span class="kw">func</span>() {
+    <span class="fn">processEvents</span>()
+}()
+
+<span class="cmt">// 类比 JavaScript:</span>
+<span class="cmt">// setTimeout(() => processEvents(), 0)  // 异步但单线程</span>
+<span class="cmt">// Go 的 goroutine 是真正的并发（多核并行执行）</span>
+
+<span class="cmt">// 等待多个 goroutine 完成（类比 Promise.all）</span>
+<span class="kw">var</span> wg sync.WaitGroup
+<span class="kw">for</span> i := <span class="num">0</span>; i < <span class="num">10</span>; i++ {
+    wg.<span class="fn">Add</span>(<span class="num">1</span>)
+    <span class="kw">go</span> <span class="kw">func</span>() {
+        <span class="kw">defer</span> wg.<span class="fn">Done</span>()
+        <span class="fn">doWork</span>()
+    }()
+}
+wg.<span class="fn">Wait</span>() <span class="cmt">// 阻塞直到所有 goroutine 完成</span></pre>
+</div>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-go">Go</span> 并发安全工具对比</div>
+  <pre><span class="cmt">// 1. atomic — 最快，适合简单计数器</span>
+atomic.<span class="fn">AddInt64</span>(&counter, <span class="num">1</span>)
+
+<span class="cmt">// 2. sync.Mutex — 互斥锁，保护临界区</span>
+mu.<span class="fn">Lock</span>()
+data[key] = value
+mu.<span class="fn">Unlock</span>()
+
+<span class="cmt">// 3. sync.Map — 并发安全的 map（读多写少场景）</span>
+m.<span class="fn">Store</span>(key, value)
+val, ok := m.<span class="fn">Load</span>(key)
+
+<span class="cmt">// 4. channel — goroutine 间通信</span>
+ch <- event     <span class="cmt">// 发送</span>
+event := <-ch   <span class="cmt">// 接收</span></pre>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q7: 为什么用 <code>atomic.AddInt64</code> 而不是 <code>counter++</code>？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">counter++ 在 Go 中是语法错误</div>
+    <div class="quiz-opt" data-correct="true">counter++ 在多 goroutine 并发时会出现数据竞争（data race）</div>
+    <div class="quiz-opt" data-correct="false">atomic 更节省内存</div>
+    <div class="quiz-opt" data-correct="false">Go 编译器要求必须用 atomic</div>
+  </div>
+  <div class="quiz-explain"><code>counter++</code> 实际上是三步操作：读取 → 加 1 → 写回。多个 goroutine 同时执行时，可能读到同一个旧值然后各自 +1 写回，导致计数丢失。<code>atomic.AddInt64</code> 用 CPU 原子指令保证"读-改-写"不可分割。</div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q8: <code>select + default</code> 在 channel 操作中的作用？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">随机选择一个 case 执行</div>
+    <div class="quiz-opt" data-correct="false">设置 channel 操作的超时</div>
+    <div class="quiz-opt" data-correct="true">实现非阻塞的 channel 操作（channel 满/空时走 default）</div>
+    <div class="quiz-opt" data-correct="false">让 channel 操作变成异步</div>
+  </div>
+  <div class="quiz-explain"><code>select</code> 没有 <code>default</code> 时，会阻塞直到某个 case 就绪。加了 <code>default</code> 后，如果所有 case 都不就绪，立即执行 default 分支。本项目中 channel 满时走 default 丢弃事件，保证跳转不被阻塞。</div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q9: <code>sync.WaitGroup</code> 的 <code>Add</code>/<code>Done</code>/<code>Wait</code> 类比 JavaScript 的什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="true">类似 Promise.all()：等待一组异步操作全部完成</div>
+    <div class="quiz-opt" data-correct="false">类似 EventEmitter：事件监听</div>
+    <div class="quiz-opt" data-correct="false">类似 setTimeout：延迟执行</div>
+    <div class="quiz-opt" data-correct="false">类似 Generator：可暂停的函数</div>
+  </div>
+  <div class="quiz-explain"><code>WaitGroup</code> 是计数器模式：<code>Add(1)</code> 计数+1，<code>Done()</code> 计数-1，<code>Wait()</code> 阻塞到计数为 0。效果就像 <code>Promise.all([p1, p2, p3])</code>，等所有 goroutine 完成后再继续。</div>
+</div>
+</div>
+
+<!-- ==================== Module 4: 微服务架构 ==================== -->
+<div class="section" id="sec-3">
+<h2>四、微服务架构设计</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-arch">架构</span> 微服务拆分后的系统架构</div>
+  <div class="diagram">
+<span class="highlight">API Gateway（统一入口）</span>
+         │
+    ┌────┴────┐
+    ▼         ▼
+┌────────┐ ┌──────────┐
+│Shortener│ │Analytics │
+│ Service │ │ Service  │
+│         │ │          │
+│ 创建    │ │ 统计     │
+│ 查询    │ │ 报表     │
+│ 跳转    │ │          │
+└────┬───┘ └────┬─────┘
+     │          │
+     ▼          ▼
+┌─────────┐ ┌──────────┐
+│  MySQL  │ │ClickHouse│
+│ (主存储) │ │ (分析DB) │
+└─────────┘ └──────────┘
+     ↑               ↑
+     └───── <span class="highlight">Kafka</span> ────┘
+         (事件总线)
+  </div>
+</div>
+
+<h3>连线题：匹配微服务概念</h3>
+<div class="match-game" id="matchMS">
+  <div class="match-item" data-pair="1">gRPC</div>
+  <div class="match-item" data-pair="2">Kafka</div>
+  <div class="match-item" data-pair="3">API Gateway</div>
+  <div class="match-item" data-pair="4">Functional Options</div>
+  <div class="match-item" data-pair="1">微服务间高性能同步通信</div>
+  <div class="match-item" data-pair="2">异步事件驱动的消息传递</div>
+  <div class="match-item" data-pair="3">统一入口，路由、鉴权、限流</div>
+  <div class="match-item" data-pair="4">向后兼容的可选参数模式</div>
+</div>
+
+<div class="quiz" data-module="3">
+  <div class="quiz-q">Q10: 微服务拆分的核心原则是？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">按技术层拆分（前端服务、数据库服务）</div>
+    <div class="quiz-opt" data-correct="true">按业务领域拆分（短链接服务、统计服务）</div>
+    <div class="quiz-opt" data-correct="false">按代码量拆分（每个服务不超过 1000 行）</div>
+    <div class="quiz-opt" data-correct="false">按团队人数拆分（一个人一个服务）</div>
+  </div>
+  <div class="quiz-explain">微服务按业务领域（DDD 中的"限界上下文"）拆分：Shortener 管理短链接生命周期，Analytics 管理数据分析。每个服务有独立的数据库，独立部署，独立扩缩容。按技术层拆分是反模式。</div>
+</div>
+
+<div class="quiz" data-module="3">
+  <div class="quiz-q">Q11: Analytics 服务挂了，Shortener 的跳转功能会受影响吗？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="true">不会，通过异步消息解耦，故障隔离</div>
+    <div class="quiz-opt" data-correct="false">会，因为两个服务共享数据库</div>
+    <div class="quiz-opt" data-correct="false">会，因为 gRPC 是同步调用</div>
+    <div class="quiz-opt" data-correct="false">取决于 API Gateway 的配置</div>
+  </div>
+  <div class="quiz-explain">异步消息队列（本项目用 channel 模拟）实现了故障隔离。事件是"发后即忘"的，Analytics 挂了只是统计暂停，不影响跳转。这就是微服务的核心价值之一：一个服务的故障不扩散到其他服务。</div>
+</div>
+</div>
+
+<!-- ==================== Module 5: 设计模式 ==================== -->
+<div class="section" id="sec-4">
+<h2>五、设计模式实践</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-go">Go</span> Functional Options 模式</div>
+  <pre><span class="cmt">// 问题：构造函数参数越来越多</span>
+<span class="kw">func</span> <span class="fn">NewService</span>(repo, cache, sf)           <span class="cmt">// Phase 2</span>
+<span class="kw">func</span> <span class="fn">NewService</span>(repo, cache, sf, collector) <span class="cmt">// Phase 3 — 破坏旧代码！</span>
+
+<span class="cmt">// 解决方案：可变参数 + 函数类型</span>
+<span class="kw">type</span> <span class="type">Option</span> <span class="kw">func</span>(*ShortURLService)
+
+<span class="kw">func</span> <span class="fn">WithCollector</span>(c *Collector) <span class="type">Option</span> {
+    <span class="kw">return</span> <span class="kw">func</span>(s *ShortURLService) {
+        s.collector = c
+    }
+}
+
+<span class="cmt">// 旧代码不用改 ✅</span>
+svc := <span class="fn">NewService</span>(repo, cache, sf)
+<span class="cmt">// 新代码加新选项 ✅</span>
+svc := <span class="fn">NewService</span>(repo, cache, sf, <span class="fn">WithCollector</span>(c))</pre>
+</div>
+
+<div class="quiz" data-module="4">
+  <div class="quiz-q">Q12: Producer-Consumer 模式中，如果 channel 缓冲满了且没有消费者，程序会怎样？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">程序崩溃（panic）</div>
+    <div class="quiz-opt" data-correct="false">自动丢弃最早的消息</div>
+    <div class="quiz-opt" data-correct="true">发送方的 goroutine 会永远阻塞（goroutine leak）</div>
+    <div class="quiz-opt" data-correct="false">Go 运行时会自动扩容 channel</div>
+  </div>
+  <div class="quiz-explain">如果没有消费者且 channel 满了，发送方会永久阻塞。这叫 goroutine 泄漏（goroutine leak），类似内存泄漏。解决方案：1) 用 select+default 非阻塞发送；2) 用 context 设置超时；3) 确保消费者在生产者之前启动。</div>
+</div>
+
+<div class="quiz" data-module="4">
+  <div class="quiz-q">Q13: <code>close(done)</code> 关闭一个 channel 后，从它接收会得到什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">panic</div>
+    <div class="quiz-opt" data-correct="true">立即返回零值，不阻塞（常用作广播信号）</div>
+    <div class="quiz-opt" data-correct="false">返回最后一个发送的值</div>
+    <div class="quiz-opt" data-correct="false">阻塞等待</div>
+  </div>
+  <div class="quiz-explain">关闭 channel 后，所有等待接收的 goroutine 会立即收到零值（bool 是 false，int 是 0）。这是 Go 实现"一对多广播"的标准方式：<code>close(done)</code> 通知所有监听 done 的 goroutine。</div>
+</div>
+</div>
+
+<!-- ==================== Score ==================== -->
+<div class="section" id="sec-score">
+<h2>学习完成</h2>
+<div class="scoreboard">
+  <div class="score-big" id="finalScore">0%</div>
+  <div class="score-label">正确率</div>
+  <div class="score-detail">
+    <div class="score-item"><div class="num" id="correctCount" style="color:var(--green)">0</div><div class="label">正确</div></div>
+    <div class="score-item"><div class="num" id="wrongCount" style="color:var(--red)">0</div><div class="label">错误</div></div>
+    <div class="score-item"><div class="num" id="matchScore" style="color:var(--orange)">0</div><div class="label">连线配对</div></div>
+  </div>
+  <button class="restart-btn" onclick="location.reload()">重新开始</button>
+</div>
+</div>
+
+<script>
+const MODULES = ['gRPC & Protobuf', '消息队列 & Channel', 'Go 并发', '微服务架构', '设计模式'];
+let correctAnswers = 0, wrongAnswers = 0, completedModules = new Set(), matchedPairs = 0;
+const totalPairs = 4;
+
+const nav = document.getElementById('nav');
+MODULES.forEach((name, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'nav-btn' + (i === 0 ? ' active' : '');
+  btn.textContent = name;
+  btn.onclick = () => showSection(i);
+  nav.appendChild(btn);
+});
+const scoreBtn = document.createElement('button');
+scoreBtn.className = 'nav-btn'; scoreBtn.textContent = '成绩单';
+scoreBtn.onclick = () => showScore(); nav.appendChild(scoreBtn);
+document.getElementById('sec-0').classList.add('active');
+
+function showSection(idx) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + idx).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+}
+function showScore() {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-score').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  scoreBtn.classList.add('active');
+  const total = correctAnswers + wrongAnswers;
+  document.getElementById('finalScore').textContent = (total > 0 ? Math.round(correctAnswers / total * 100) : 0) + '%';
+  document.getElementById('correctCount').textContent = correctAnswers;
+  document.getElementById('wrongCount').textContent = wrongAnswers;
+  document.getElementById('matchScore').textContent = matchedPairs + '/' + totalPairs;
+}
+function updateProgress() {
+  MODULES.forEach((_, i) => {
+    const quizzes = document.querySelectorAll(`#sec-${i} .quiz`);
+    if (quizzes.length > 0 && [...quizzes].every(q => q.classList.contains('done'))) completedModules.add(i);
+  });
+  const pct = Math.round(completedModules.size / MODULES.length * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = completedModules.size + ' / ' + MODULES.length + ' 模块完成';
+}
+
+document.querySelectorAll('.quiz-opt').forEach(opt => {
+  opt.addEventListener('click', function() {
+    const quiz = this.closest('.quiz'); if (quiz.classList.contains('done')) return;
+    const explain = quiz.querySelector('.quiz-explain');
+    quiz.querySelectorAll('.quiz-opt').forEach(o => { o.classList.add('answered'); if (o.dataset.correct === 'true') o.classList.add('correct'); });
+    if (this.dataset.correct === 'true') { correctAnswers++; explain.classList.add('correct-explain'); }
+    else { this.classList.add('wrong'); wrongAnswers++; explain.classList.add('wrong-explain'); }
+    explain.classList.add('show'); quiz.classList.add('done'); updateProgress();
+  });
+});
+
+function checkFill(inputId, keywords, answer) {
+  const input = document.getElementById(inputId), result = document.getElementById(inputId + '-result');
+  const value = input.value.trim(), keys = keywords.split(',');
+  const allMatch = keys.every(k => value.toLowerCase().includes(k.toLowerCase()));
+  result.style.display = 'block';
+  if (allMatch && value.length > 3) { result.style.background = 'var(--green-bg)'; result.style.color = 'var(--green)'; result.textContent = '\u2713 正确！完整写法：' + answer; }
+  else { result.style.background = 'var(--orange-bg)'; result.style.color = 'var(--orange)'; result.textContent = '参考答案：' + answer; }
+}
+
+(function initMatch() {
+  const container = document.getElementById('matchMS'); if (!container) return;
+  const items = [...container.children], right = items.slice(4);
+  for (let i = right.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [right[i], right[j]] = [right[j], right[i]]; }
+  right.forEach(item => container.appendChild(item));
+  let selected = null;
+  container.querySelectorAll('.match-item').forEach(item => {
+    item.addEventListener('click', function() {
+      if (this.classList.contains('matched')) return;
+      if (!selected) { selected = this; this.classList.add('selected'); }
+      else {
+        if (selected === this) { selected.classList.remove('selected'); selected = null; return; }
+        if (selected.dataset.pair === this.dataset.pair) { selected.classList.remove('selected'); selected.classList.add('matched'); this.classList.add('matched'); matchedPairs++; }
+        else { selected.classList.remove('selected'); this.classList.add('wrong-match'); selected.classList.add('wrong-match'); const s = selected; setTimeout(() => { this.classList.remove('wrong-match'); s.classList.remove('wrong-match'); }, 400); }
+        selected = null;
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

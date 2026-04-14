@@ -1,0 +1,123 @@
+// proto/shorturl.proto
+// gRPC 服务定义文件 — 用 Protocol Buffers（protobuf）语言描述微服务接口
+//
+// 【架构知识】为什么要定义 proto 文件？
+// 在微服务架构中，服务间通信需要一个"契约"（Contract）
+// Proto 文件就是这个契约：定义了每个服务提供什么方法、接收什么参数、返回什么结果
+// 有了这个文件，不同语言（Go/Java/Python）的服务可以互相调用
+//
+// 【学习要点】gRPC vs REST 对比
+//   REST: 用 JSON + HTTP，人类可读，但序列化慢（文本格式）
+//   gRPC: 用 Protobuf + HTTP/2，二进制格式，序列化快 3-10 倍
+//   适用场景：
+//     REST → 对外 API（浏览器、第三方调用）
+//     gRPC → 微服务内部通信（高频、低延迟）
+//
+// 【注意】本项目是学习项目，不需要真正编译 proto 文件
+// 这里只是定义接口契约，体现微服务拆分的设计思想
+
+// 指定 protobuf 语法版本（proto3 是最新版本）
+syntax = "proto3";
+
+// 包名，防止不同 proto 文件的消息类型冲突
+// 类似 Go 的 package 或 TypeScript 的 namespace
+package shorturl;
+
+// go_package 指定生成 Go 代码时的包路径
+// 如果真正编译，生成的 Go 代码会放在这个路径下
+option go_package = "github.com/user/shorturl/proto/pb";
+
+// ============================================================
+// Service 1: Shortener — 短链接核心服务
+// ============================================================
+// 【架构知识】微服务拆分原则：按业务领域（Domain）拆分
+// Shortener 负责短链接的"生命周期管理"：创建、查询
+// 对应 DDD（领域驱动设计）中的"核心域"
+service ShortenerService {
+  // 创建短链接
+  // 类比 REST: POST /api/v1/shorten
+  rpc CreateShortURL(CreateShortURLRequest) returns (CreateShortURLResponse);
+
+  // 解析短链接（根据短码获取原始 URL）
+  // 类比 REST: GET /:code
+  rpc ResolveShortURL(ResolveShortURLRequest) returns (ResolveShortURLResponse);
+
+  // 获取短链接详情（元数据）
+  // 类比 REST: GET /api/v1/urls/:code
+  rpc GetShortURLInfo(GetShortURLInfoRequest) returns (GetShortURLInfoResponse);
+}
+
+// ============================================================
+// Service 2: Analytics — 数据分析服务
+// ============================================================
+// 【架构知识】Analytics 是"支撑域"，提供统计分析能力
+// 与 Shortener 解耦：即使 Analytics 挂了，短链接跳转不受影响
+// 这就是微服务的好处之一：故障隔离（Fault Isolation）
+service AnalyticsService {
+  // 记录点击事件
+  // 【学习要点】这个接口在真实系统中通常不直接调用
+  // 而是通过消息队列（Kafka/RabbitMQ）异步消费
+  // 本项目用 Go channel 模拟这个异步过程
+  rpc RecordClick(RecordClickRequest) returns (RecordClickResponse);
+
+  // 获取短链接统计信息
+  // 类比 REST: GET /api/v1/stats/:code
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse);
+}
+
+// ============================================================
+// 消息定义（Message）— 类似 TypeScript 的 interface
+// ============================================================
+
+// --- Shortener 服务的消息 ---
+
+message CreateShortURLRequest {
+  string original_url = 1;   // 字段编号，protobuf 用编号而非字段名做序列化（更紧凑）
+}
+
+message CreateShortURLResponse {
+  string short_code = 1;
+  string short_url = 2;
+  string original_url = 3;
+}
+
+message ResolveShortURLRequest {
+  string short_code = 1;
+}
+
+message ResolveShortURLResponse {
+  string original_url = 1;
+}
+
+message GetShortURLInfoRequest {
+  string short_code = 1;
+}
+
+message GetShortURLInfoResponse {
+  string short_code = 1;
+  string original_url = 2;
+  int64 created_at = 3;      // Unix 时间戳（秒）
+  int64 click_count = 4;     // 总点击次数
+}
+
+// --- Analytics 服务的消息 ---
+
+message RecordClickRequest {
+  string short_code = 1;
+  string user_agent = 2;     // 浏览器信息
+  string referer = 3;        // 来源页面
+  string ip = 4;             // 客户端 IP（用于地域统计）
+}
+
+message RecordClickResponse {
+  bool success = 1;
+}
+
+message GetStatsRequest {
+  string short_code = 1;
+}
+
+message GetStatsResponse {
+  string short_code = 1;
+  int64 total_clicks = 2;    // 总点击数
+}

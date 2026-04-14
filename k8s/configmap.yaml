@@ -1,0 +1,49 @@
+# k8s/configmap.yaml — Kubernetes ConfigMap 配置
+#
+# 【架构知识】ConfigMap 管理非敏感配置
+# 把配置从代码中解耦出来，修改配置不需要重新构建镜像
+#
+# ConfigMap vs Secret：
+#   ConfigMap: 非敏感配置（数据库地址、端口、日志级别）
+#   Secret: 敏感配置（密码、API Key、证书）— Base64 编码存储
+#
+# 注入方式（3 种）：
+#   1. 环境变量：envFrom 或 env[].valueFrom（本项目使用）
+#   2. 挂载文件：volumeMount（适合配置文件，如 nginx.conf）
+#   3. 命令行参数：command/args 引用
+#
+# 【学习要点】12-Factor App 的第三条：Config
+# "配置应该存储在环境中"，不应该硬编码在代码里
+# 同一份代码 + 不同的 ConfigMap = 开发/测试/生产环境
+# 类比前端：类似 .env.development / .env.production
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shorturl-config          # ConfigMap 名称（被 Deployment 引用）
+  labels:
+    app: shorturl
+data:
+  # 数据库配置
+  # 【注意】K8s 环境中，MySQL 也是通过 Service 名访问
+  # mysql-service 是 MySQL 的 K8s Service 名
+  DB_HOST: "mysql-service"
+  DB_PORT: "3306"
+  DB_USER: "root"
+  DB_NAME: "shorturl"
+  # 【注意】密码不应该放在 ConfigMap 中！
+  # 生产环境应该用 Secret：
+  #   kubectl create secret generic shorturl-secret --from-literal=DB_PASSWORD=xxx
+  # 这里为了学习简化，临时放在 ConfigMap
+  DB_PASSWORD: "root123"
+
+  # Redis 配置
+  REDIS_ADDR: "redis-service:6379"
+  REDIS_PASSWORD: ""
+  REDIS_DB: "0"
+
+  # 服务器配置
+  SERVER_PORT: ":8080"
+
+  # 日志级别（Phase 5 结构化日志用）
+  LOG_LEVEL: "info"

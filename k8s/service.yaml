@@ -1,0 +1,46 @@
+# k8s/service.yaml — Kubernetes Service 配置
+#
+# 【架构知识】Service 是 K8s 的服务发现和负载均衡机制
+# Pod 的 IP 是动态的（重启就变），Service 提供稳定的访问入口
+#
+# Service 类型：
+#   ClusterIP（默认）：只在集群内部可访问（微服务间调用）
+#   NodePort：在每个 Node 上暴露端口（开发测试用）
+#   LoadBalancer：创建云厂商的负载均衡器（对外暴露用）
+#   Ingress：HTTP 路由层（基于域名/路径转发，最推荐的对外方式）
+#
+# 流量路径：
+#   用户 → LoadBalancer/Ingress → Service → Pod
+#
+# 类比前端：
+#   Service 类似 Nginx upstream，定义一组后端服务器
+#   K8s 会自动做负载均衡（round-robin 轮询）
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: shorturl-service         # Service 名称
+  labels:
+    app: shorturl
+spec:
+  # ClusterIP: 集群内部服务发现
+  # 其他微服务通过 shorturl-service:8080 访问
+  # K8s 内置 DNS 会自动解析 Service 名到 ClusterIP
+  type: ClusterIP
+
+  # 选择器：Service 把流量转发给哪些 Pod
+  # 匹配规则：Pod 的 labels 必须包含 app: shorturl
+  selector:
+    app: shorturl
+
+  ports:
+  - name: http                   # 端口名称（多端口时必须命名）
+    port: 8080                   # Service 暴露的端口
+    targetPort: 8080             # 转发到 Pod 的端口
+    protocol: TCP
+
+  # 【学习要点】Session Affinity（会话亲和性）
+  # None（默认）：每次请求可能分到不同 Pod（无状态服务用这个）
+  # ClientIP：同一客户端 IP 的请求固定到同一个 Pod（有状态服务用）
+  # 短链接服务是无状态的（状态在 MySQL/Redis），所以用 None
+  sessionAffinity: None

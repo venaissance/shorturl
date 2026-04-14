@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 4 · 容器化 · 交互式学习</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --text: #e6edf3; --text-muted: #8b949e; --text-dim: #484f58;
+    --accent: #58a6ff; --accent-bg: rgba(56,139,253,.15);
+    --green: #3fb950; --green-bg: rgba(46,160,67,.15);
+    --red: #f85149; --red-bg: rgba(248,81,73,.15);
+    --orange: #d29922; --orange-bg: rgba(187,128,9,.15);
+    --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; max-width: 900px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 28px; margin-bottom: 8px; } h2 { font-size: 22px; margin: 32px 0 16px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  p, li { color: var(--text); margin-bottom: 8px; }
+  code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--accent); }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 12px 0; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--text); }
+  pre .kw { color: #ff7b72; } pre .fn { color: #d2a8ff; } pre .str { color: #a5d6ff; } pre .cmt { color: var(--text-dim); } pre .type { color: #79c0ff; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 24px; }
+  .nav-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 13px; transition: all .2s; }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .nav-btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .progress-bar { background: var(--surface); border-radius: 8px; height: 8px; margin: 16px 0; overflow: hidden; }
+  .progress-fill { background: var(--green); height: 100%; border-radius: 8px; transition: width .4s ease; }
+  .progress-text { font-size: 13px; color: var(--text-muted); text-align: right; }
+  .section { display: none; } .section.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 12px 0; }
+  .card-title { font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; display: inline-block; }
+  .tag-docker { background: var(--accent-bg); color: var(--accent); }
+  .tag-k8s { background: var(--green-bg); color: var(--green); }
+  .tag-compose { background: var(--orange-bg); color: var(--orange); }
+  .quiz { margin: 16px 0; } .quiz-q { font-weight: 600; margin-bottom: 12px; font-size: 15px; }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-opt { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; cursor: pointer; transition: all .2s; font-size: 14px; }
+  .quiz-opt:hover:not(.answered) { border-color: var(--accent); background: var(--accent-bg); }
+  .quiz-opt.correct { border-color: var(--green); background: var(--green-bg); }
+  .quiz-opt.wrong { border-color: var(--red); background: var(--red-bg); }
+  .quiz-opt.answered { cursor: default; }
+  .quiz-explain { margin-top: 12px; padding: 12px 16px; border-radius: 8px; font-size: 13px; display: none; line-height: 1.6; }
+  .quiz-explain.show { display: block; }
+  .quiz-explain.correct-explain { background: var(--green-bg); border: 1px solid rgba(46,160,67,.3); }
+  .quiz-explain.wrong-explain { background: var(--red-bg); border: 1px solid rgba(248,81,73,.3); }
+  .match-game { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .match-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; cursor: pointer; font-size: 13px; text-align: center; transition: all .2s; }
+  .match-item:hover { border-color: var(--accent); } .match-item.selected { border-color: var(--accent); background: var(--accent-bg); }
+  .match-item.matched { border-color: var(--green); background: var(--green-bg); cursor: default; opacity: .7; }
+  .match-item.wrong-match { border-color: var(--red); background: var(--red-bg); animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-4px); } }
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 16px 0; font-family: 'SF Mono', monospace; font-size: 13px; line-height: 1.4; overflow-x: auto; white-space: pre; color: var(--text-muted); }
+  .diagram .highlight { color: var(--accent); font-weight: 600; }
+  .code-challenge { margin: 16px 0; }
+  .code-input { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; font-family: 'SF Mono', monospace; font-size: 14px; resize: vertical; min-height: 44px; }
+  .code-input:focus { outline: none; border-color: var(--accent); }
+  .check-btn { background: var(--accent); color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; margin-top: 8px; font-weight: 500; }
+  .code-result { margin-top: 8px; font-size: 13px; padding: 8px 12px; border-radius: 6px; display: none; }
+  .scoreboard { background: linear-gradient(135deg, rgba(56,139,253,.1), rgba(188,140,255,.1)); border: 1px solid var(--border); border-radius: 12px; padding: 24px; text-align: center; margin: 24px 0; }
+  .score-big { font-size: 48px; font-weight: 700; color: var(--accent); }
+  .score-label { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+  .score-detail { display: flex; justify-content: center; gap: 32px; margin-top: 16px; }
+  .score-item { text-align: center; } .score-item .num { font-size: 24px; font-weight: 600; } .score-item .label { font-size: 12px; color: var(--text-muted); }
+  .restart-btn { background: var(--accent); color: #fff; border: none; padding: 10px 28px; border-radius: 8px; cursor: pointer; font-size: 14px; margin-top: 20px; font-weight: 500; }
+  .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+  @media (max-width: 600px) { body { padding: 16px; } .match-game { grid-template-columns: 1fr; } h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+
+<h1>Phase 4 · 容器化 · 交互式学习</h1>
+<p class="subtitle">覆盖 Docker、Docker Compose、Kubernetes、ConfigMap — 共 4 个模块</p>
+
+<div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+<div class="progress-text" id="progressText">0 / 4 模块完成</div>
+<div class="nav" id="nav"></div>
+
+<!-- ==================== Module 1: Docker ==================== -->
+<div class="section" id="sec-0">
+<h2>一、Docker 多阶段构建</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-docker">Docker</span> 多阶段构建原理</div>
+  <div class="diagram">
+<span class="highlight">阶段 1: Builder（~800MB）</span>
+┌─────────────────────────┐
+│ golang:1.23-alpine      │
+│                         │
+│ COPY go.mod go.sum      │ ← 利用层缓存
+│ RUN go mod download     │
+│ COPY .                  │
+│ RUN go build → binary   │
+└────────────┬────────────┘
+             │ COPY --from=builder
+             ▼
+<span class="highlight">阶段 2: Runner（~15MB）</span>
+┌─────────────────────────┐
+│ alpine:3.19             │
+│                         │
+│ COPY binary             │ ← 只有二进制！
+│ USER appuser            │ ← 非 root 运行
+│ CMD ["shorturl"]        │
+└─────────────────────────┘
+  </div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q1: 为什么 Dockerfile 中先 COPY go.mod 再 COPY . ？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">go.mod 必须在源代码之前存在</div>
+    <div class="quiz-opt" data-correct="true">利用 Docker 层缓存：依赖没变时跳过 go mod download</div>
+    <div class="quiz-opt" data-correct="false">减少镜像体积</div>
+    <div class="quiz-opt" data-correct="false">Go 编译器的要求</div>
+  </div>
+  <div class="quiz-explain">Docker 每一条指令生成一个"层"（layer），如果某层的输入没变化则使用缓存。把 go.mod 单独 COPY 后 go mod download，改代码但不改依赖时这层被缓存，跳过漫长的依赖下载。类似前端 Docker 化时先 COPY package.json 再 npm install。</div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q2: <code>CGO_ENABLED=0</code> 的作用是什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">启用 Go 的垃圾回收</div>
+    <div class="quiz-opt" data-correct="true">禁用 CGO，生成完全静态链接的二进制（不依赖系统 C 库）</div>
+    <div class="quiz-opt" data-correct="false">关闭编译优化以加快编译速度</div>
+    <div class="quiz-opt" data-correct="false">禁用 Go 的并发特性</div>
+  </div>
+  <div class="quiz-explain">CGO 是 Go 调用 C 语言代码的桥梁。禁用 CGO 后，二进制完全自包含（静态链接），可以在任何 Linux 上运行，甚至可以用空的 scratch 镜像。不禁用的话，需要运行环境有对应的 C 库（如 glibc）。</div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q3: 为什么容器内不用 root 用户运行应用？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">root 用户性能更差</div>
+    <div class="quiz-opt" data-correct="false">Docker 不支持 root 用户</div>
+    <div class="quiz-opt" data-correct="true">安全最佳实践：应用被攻破时限制攻击者权限</div>
+    <div class="quiz-opt" data-correct="false">减少容器内存占用</div>
+  </div>
+  <div class="quiz-explain">如果应用有漏洞被攻破，root 权限意味着攻击者可以控制整个容器（安装软件、读写文件、甚至逃逸到宿主机）。用普通用户运行，攻击者只有受限权限。这是容器安全的基本原则。</div>
+</div>
+</div>
+
+<!-- ==================== Module 2: Docker Compose ==================== -->
+<div class="section" id="sec-1">
+<h2>二、Docker Compose 编排</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-compose">Compose</span> 服务发现与依赖管理</div>
+  <pre><span class="cmt"># 容器间通过服务名通信（Docker 自动 DNS 解析）</span>
+<span class="kw">services</span>:
+  <span class="fn">app</span>:
+    <span class="kw">environment</span>:
+      - DB_HOST=<span class="str">mysql</span>       <span class="cmt"># 不是 localhost！是服务名</span>
+      - REDIS_ADDR=<span class="str">redis:6379</span>
+    <span class="kw">depends_on</span>:
+      <span class="fn">mysql</span>:
+        <span class="kw">condition</span>: <span class="str">service_healthy</span>  <span class="cmt"># 等 MySQL 真正就绪</span>
+  <span class="fn">mysql</span>:
+    <span class="kw">healthcheck</span>:
+      <span class="kw">test</span>: [<span class="str">"CMD"</span>, <span class="str">"mysqladmin"</span>, <span class="str">"ping"</span>]</pre>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q4: Docker Compose 中服务 app 访问 MySQL，应该用什么地址？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">localhost:3306</div>
+    <div class="quiz-opt" data-correct="true">mysql:3306（mysql 是服务名，Docker 自动 DNS 解析）</div>
+    <div class="quiz-opt" data-correct="false">127.0.0.1:3306</div>
+    <div class="quiz-opt" data-correct="false">host.docker.internal:3306</div>
+  </div>
+  <div class="quiz-explain">Docker Compose 为所有服务创建一个共享网络，每个服务名自动注册为 DNS 名。<code>mysql</code> 解析为 MySQL 容器的 IP。<code>localhost</code> 在容器内指的是自己，不是宿主机。</div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q5: <code>depends_on: service_healthy</code> 和普通 <code>depends_on</code> 的区别？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">没有区别</div>
+    <div class="quiz-opt" data-correct="true">普通只保证容器启动；service_healthy 等容器健康检查通过后才启动依赖方</div>
+    <div class="quiz-opt" data-correct="false">service_healthy 会自动重启不健康的容器</div>
+    <div class="quiz-opt" data-correct="false">service_healthy 会等容器停止后才启动</div>
+  </div>
+  <div class="quiz-explain">MySQL 容器启动 ≠ MySQL 服务就绪。容器启动后 MySQL 还需要几秒初始化。普通 <code>depends_on</code> 只保证容器启动顺序，app 可能在 MySQL 未就绪时就开始连接导致报错。<code>service_healthy</code> 等 healthcheck 通过后才启动 app。</div>
+</div>
+</div>
+
+<!-- ==================== Module 3: Kubernetes ==================== -->
+<div class="section" id="sec-2">
+<h2>三、Kubernetes 部署</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-k8s">K8s</span> 三种健康探针</div>
+  <div class="diagram">
+容器启动 ──────────────────────────────────→ 运行中
+    │
+    ├─ <span class="highlight">startupProbe</span>
+    │  "启动完了吗？"
+    │  失败 → 继续等待（保护启动慢的容器）
+    │  成功 → 激活下面两个探针
+    │
+    ├─ <span class="highlight">livenessProbe</span>
+    │  "还活着吗？"
+    │  失败 → <span style="color:var(--red)">重启容器</span>
+    │
+    └─ <span class="highlight">readinessProbe</span>
+       "能接流量吗？"
+       失败 → <span style="color:var(--orange)">从 Service 移除（暂停流量）</span>
+  </div>
+</div>
+
+<h3>连线题：K8s 概念配对</h3>
+<div class="match-game" id="matchK8s">
+  <div class="match-item" data-pair="1">requests.cpu</div>
+  <div class="match-item" data-pair="2">limits.memory</div>
+  <div class="match-item" data-pair="3">livenessProbe</div>
+  <div class="match-item" data-pair="4">ConfigMap</div>
+  <div class="match-item" data-pair="1">调度保证（决定 Pod 放哪个 Node）</div>
+  <div class="match-item" data-pair="2">硬上限（超了被 OOM Kill）</div>
+  <div class="match-item" data-pair="3">容器死了就重启</div>
+  <div class="match-item" data-pair="4">非敏感配置注入</div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q6: K8s 中 CPU limits 被超过会怎样？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">Pod 被杀掉（OOM Kill）</div>
+    <div class="quiz-opt" data-correct="true">被限制（throttle），CPU 时间片被减少，但不会被杀</div>
+    <div class="quiz-opt" data-correct="false">自动扩容 CPU</div>
+    <div class="quiz-opt" data-correct="false">没有任何影响</div>
+  </div>
+  <div class="quiz-explain">CPU 超 limits 被 throttle（限速），表现为请求延迟增加但进程不会被杀。Memory 超 limits 则会被 OOM Kill（杀进程）。所以 CPU limits 可以设得宽松些，Memory limits 需要谨慎。</div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q7: 滚动更新 <code>maxSurge=1, maxUnavailable=0</code>，3 副本时最多同时运行几个 Pod？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">3 个</div>
+    <div class="quiz-opt" data-correct="true">4 个（3 + maxSurge 1）</div>
+    <div class="quiz-opt" data-correct="false">6 个</div>
+    <div class="quiz-opt" data-correct="false">2 个</div>
+  </div>
+  <div class="quiz-explain"><code>maxSurge=1</code> 表示更新时最多比期望副本数多 1 个 Pod。3 + 1 = 4 个 Pod 同时运行。<code>maxUnavailable=0</code> 表示更新过程中不允许有 Pod 不可用。所以先启动一个新 Pod(v2)，就绪后再关掉一个旧 Pod(v1)，保证服务不中断。</div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q8: K8s Service 的 ClusterIP 类型是什么意思？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="true">只在集群内部可访问，提供稳定的虚拟 IP 和 DNS 名</div>
+    <div class="quiz-opt" data-correct="false">在每个 Node 上暴露端口</div>
+    <div class="quiz-opt" data-correct="false">创建云厂商的负载均衡器</div>
+    <div class="quiz-opt" data-correct="false">直接用 Pod IP 访问</div>
+  </div>
+  <div class="quiz-explain">ClusterIP 是 Service 的默认类型，只在集群内部可访问。其他服务通过 <code>shorturl-service:8080</code> 访问，K8s 自动负载均衡到后端 Pod。对外暴露需要 NodePort/LoadBalancer/Ingress。</div>
+</div>
+</div>
+
+<!-- ==================== Module 4: 配置管理 ==================== -->
+<div class="section" id="sec-3">
+<h2>四、配置管理</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-k8s">K8s</span> 配置注入方式</div>
+  <pre><span class="cmt"># 方式 1：从 ConfigMap 注入所有变量（常用）</span>
+<span class="kw">envFrom</span>:
+- <span class="kw">configMapRef</span>:
+    <span class="fn">name</span>: <span class="str">shorturl-config</span>
+
+<span class="cmt"># 方式 2：单个变量引用（精确控制）</span>
+<span class="kw">env</span>:
+- <span class="fn">name</span>: <span class="str">DB_PASSWORD</span>
+  <span class="kw">valueFrom</span>:
+    <span class="kw">secretKeyRef</span>:
+      <span class="fn">name</span>: <span class="str">shorturl-secret</span>
+      <span class="fn">key</span>: <span class="str">password</span>
+
+<span class="cmt"># 方式 3：挂载为文件（适合配置文件）</span>
+<span class="kw">volumeMounts</span>:
+- <span class="fn">name</span>: <span class="str">config-volume</span>
+  <span class="fn">mountPath</span>: <span class="str">/etc/config</span></pre>
+</div>
+
+<div class="quiz" data-module="3">
+  <div class="quiz-q">Q9: 密码应该放在 ConfigMap 还是 Secret 中？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">ConfigMap，方便查看</div>
+    <div class="quiz-opt" data-correct="true">Secret，虽然只是 Base64 编码不是加密，但有访问控制</div>
+    <div class="quiz-opt" data-correct="false">直接写在 Dockerfile 里</div>
+    <div class="quiz-opt" data-correct="false">硬编码在代码中</div>
+  </div>
+  <div class="quiz-explain">Secret 用 Base64 编码（不是加密！），但 K8s 的 RBAC 可以限制谁能读取 Secret。生产环境还要配合 KMS（Key Management Service）或 Vault 对 Secret 做真正的加密。ConfigMap 明文存储，任何有权限的人都能看到。</div>
+</div>
+
+<div class="quiz" data-module="3">
+  <div class="quiz-q">Q10: 12-Factor App 的第 3 条"Config"原则是什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">配置写在代码里，和代码一起版本控制</div>
+    <div class="quiz-opt" data-correct="true">配置存储在环境变量中，不同环境用不同配置</div>
+    <div class="quiz-opt" data-correct="false">配置放在配置文件中，打进镜像</div>
+    <div class="quiz-opt" data-correct="false">配置通过 API 动态获取</div>
+  </div>
+  <div class="quiz-explain">12-Factor App 主张"同一份代码 + 不同的配置 = 不同环境"。环境变量是注入配置的标准方式。K8s 的 ConfigMap/Secret 就是这个原则的实践：同一个镜像，通过不同 ConfigMap 部署到开发/测试/生产。</div>
+</div>
+
+<h3>填空题：Dockerfile 命令</h3>
+<div class="code-challenge">
+  <p>从 builder 阶段复制编译产物的命令：</p>
+  <input class="code-input" id="fill1" placeholder="COPY ___" />
+  <button class="check-btn" onclick="checkFill('fill1','from=builder','COPY --from=builder /app/shorturl /usr/local/bin/shorturl')">检查</button>
+  <div class="code-result" id="fill1-result"></div>
+</div>
+</div>
+
+<!-- ==================== Score ==================== -->
+<div class="section" id="sec-score">
+<h2>学习完成</h2>
+<div class="scoreboard">
+  <div class="score-big" id="finalScore">0%</div>
+  <div class="score-label">正确率</div>
+  <div class="score-detail">
+    <div class="score-item"><div class="num" id="correctCount" style="color:var(--green)">0</div><div class="label">正确</div></div>
+    <div class="score-item"><div class="num" id="wrongCount" style="color:var(--red)">0</div><div class="label">错误</div></div>
+    <div class="score-item"><div class="num" id="matchScore" style="color:var(--orange)">0</div><div class="label">连线配对</div></div>
+  </div>
+  <button class="restart-btn" onclick="location.reload()">重新开始</button>
+</div>
+</div>
+
+<script>
+const MODULES = ['Docker 构建', 'Docker Compose', 'Kubernetes', '配置管理'];
+let correctAnswers = 0, wrongAnswers = 0, completedModules = new Set(), matchedPairs = 0;
+const totalPairs = 4;
+
+const nav = document.getElementById('nav');
+MODULES.forEach((name, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'nav-btn' + (i === 0 ? ' active' : '');
+  btn.textContent = name; btn.onclick = () => showSection(i); nav.appendChild(btn);
+});
+const scoreBtn = document.createElement('button');
+scoreBtn.className = 'nav-btn'; scoreBtn.textContent = '成绩单';
+scoreBtn.onclick = () => showScore(); nav.appendChild(scoreBtn);
+document.getElementById('sec-0').classList.add('active');
+
+function showSection(idx) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + idx).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+}
+function showScore() {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-score').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  scoreBtn.classList.add('active');
+  const total = correctAnswers + wrongAnswers;
+  document.getElementById('finalScore').textContent = (total > 0 ? Math.round(correctAnswers / total * 100) : 0) + '%';
+  document.getElementById('correctCount').textContent = correctAnswers;
+  document.getElementById('wrongCount').textContent = wrongAnswers;
+  document.getElementById('matchScore').textContent = matchedPairs + '/' + totalPairs;
+}
+function updateProgress() {
+  MODULES.forEach((_, i) => {
+    const quizzes = document.querySelectorAll(`#sec-${i} .quiz`);
+    if (quizzes.length > 0 && [...quizzes].every(q => q.classList.contains('done'))) completedModules.add(i);
+  });
+  const pct = Math.round(completedModules.size / MODULES.length * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = completedModules.size + ' / ' + MODULES.length + ' 模块完成';
+}
+
+document.querySelectorAll('.quiz-opt').forEach(opt => {
+  opt.addEventListener('click', function() {
+    const quiz = this.closest('.quiz'); if (quiz.classList.contains('done')) return;
+    const explain = quiz.querySelector('.quiz-explain');
+    quiz.querySelectorAll('.quiz-opt').forEach(o => { o.classList.add('answered'); if (o.dataset.correct === 'true') o.classList.add('correct'); });
+    if (this.dataset.correct === 'true') { correctAnswers++; explain.classList.add('correct-explain'); }
+    else { this.classList.add('wrong'); wrongAnswers++; explain.classList.add('wrong-explain'); }
+    explain.classList.add('show'); quiz.classList.add('done'); updateProgress();
+  });
+});
+
+function checkFill(inputId, keywords, answer) {
+  const input = document.getElementById(inputId), result = document.getElementById(inputId + '-result');
+  const value = input.value.trim(), keys = keywords.split(',');
+  const allMatch = keys.every(k => value.toLowerCase().includes(k.toLowerCase()));
+  result.style.display = 'block';
+  if (allMatch && value.length > 3) { result.style.background = 'var(--green-bg)'; result.style.color = 'var(--green)'; result.textContent = '\u2713 正确！完整写法：' + answer; }
+  else { result.style.background = 'var(--orange-bg)'; result.style.color = 'var(--orange)'; result.textContent = '参考答案：' + answer; }
+}
+
+(function initMatch() {
+  const container = document.getElementById('matchK8s'); if (!container) return;
+  const items = [...container.children], right = items.slice(4);
+  for (let i = right.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [right[i], right[j]] = [right[j], right[i]]; }
+  right.forEach(item => container.appendChild(item));
+  let selected = null;
+  container.querySelectorAll('.match-item').forEach(item => {
+    item.addEventListener('click', function() {
+      if (this.classList.contains('matched')) return;
+      if (!selected) { selected = this; this.classList.add('selected'); }
+      else {
+        if (selected === this) { selected.classList.remove('selected'); selected = null; return; }
+        if (selected.dataset.pair === this.dataset.pair) { selected.classList.remove('selected'); selected.classList.add('matched'); this.classList.add('matched'); matchedPairs++; }
+        else { selected.classList.remove('selected'); this.classList.add('wrong-match'); selected.classList.add('wrong-match'); const s = selected; setTimeout(() => { this.classList.remove('wrong-match'); s.classList.remove('wrong-match'); }, 400); }
+        selected = null;
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

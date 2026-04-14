@@ -1,0 +1,112 @@
+# docker-compose.yml — 完整编排（Phase 4 更新）
+#
+# 【容器编排】Docker Compose 用一个 YAML 文件定义和启动多个容器
+# 类比前端：类似 package.json 的 scripts 字段，一条命令启动所有依赖
+#
+# 架构图：
+#   ┌─────────┐     ┌─────────┐     ┌─────────┐
+#   │   App   │────→│  MySQL  │     │  Redis  │
+#   │ :8080   │     │ :3306   │     │ :6379   │
+#   │         │────→│         │     │         │
+#   └─────────┘     └─────────┘     └─────────┘
+#
+# 常用命令：
+#   docker compose up -d           启动所有服务（后台运行）
+#   docker compose up -d mysql redis  只启动依赖（本地开发用）
+#   docker compose down            停止并移除所有容器
+#   docker compose down -v         停止并删除数据卷（重置数据）
+#   docker compose logs -f app     实时查看 app 日志
+#   docker compose ps              查看各服务状态
+
+services:
+  # ============================================================
+  # 应用服务（Phase 4 新增）
+  # ============================================================
+  app:
+    # 使用当前目录的 Dockerfile 构建镜像
+    # 【注意】如果 Docker Hub 不可用，需要先本地构建基础镜像
+    # 或者直接使用 go run 本地开发，不走 Docker
+    build:
+      context: .                    # 构建上下文：当前目录
+      dockerfile: Dockerfile        # 指定 Dockerfile 路径
+    container_name: shorturl-app
+    ports:
+      - "8080:8080"                  # 端口映射：宿主机 8080 → 容器 8080
+    environment:
+      # 【学习要点】容器内通过服务名（mysql/redis）访问其他容器
+      # Docker Compose 会自动创建网络，服务名就是 DNS 名
+      # 所以不用 localhost，而用 mysql:3306、redis:6379
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASSWORD=root123
+      - DB_NAME=shorturl
+      - REDIS_ADDR=redis:6379
+      - SERVER_PORT=:8080
+    depends_on:
+      mysql:
+        # 【学习要点】depends_on + condition: service_healthy
+        # 等 MySQL 健康检查通过后再启动 app
+        # 如果只写 depends_on: [mysql]，只保证 MySQL 容器启动，不保证服务就绪
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped          # 崩溃后自动重启（除非手动停止）
+    # 资源限制（防止单个容器占满宿主机资源）
+    deploy:
+      resources:
+        limits:
+          memory: 256M               # 最大内存 256MB
+          cpus: "0.5"                # 最多使用 0.5 个 CPU 核心
+
+  # ============================================================
+  # MySQL 数据库
+  # ============================================================
+  mysql:
+    image: mysql:8.0                   # 使用 MySQL 8.0 官方镜像
+    container_name: shorturl-mysql
+    environment:
+      # 【环境变量】MySQL 官方镜像约定的初始化参数
+      MYSQL_ROOT_PASSWORD: root123       # root 用户密码（本地开发用，生产环境用 Secret 管理）
+      MYSQL_DATABASE: shorturl           # 容器启动时自动创建的数据库名
+      MYSQL_CHARSET: utf8mb4             # 字符集：支持 emoji 等 4 字节 Unicode
+    ports:
+      - "3306:3306"                      # 端口映射
+    volumes:
+      # 【数据持久化】容器删除后数据不丢失
+      - ./mysql-data:/var/lib/mysql
+      # 【自动初始化】MySQL 容器首次启动时，会自动执行此 SQL
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      # 【健康检查】Docker 定期执行命令判断容器是否正常
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s   # 每 10 秒检查一次
+      timeout: 5s     # 单次检查超时 5 秒算失败
+      retries: 3      # 连续 3 次失败才标记为 unhealthy
+
+  # ============================================================
+  # Redis 缓存（Phase 2 新增）
+  # ============================================================
+  redis:
+    image: redis:7-alpine              # Alpine 版 Redis，更小的镜像
+    container_name: shorturl-redis
+    ports:
+      - "6379:6379"                     # Redis 默认端口
+    volumes:
+      - redis-data:/data                # 持久化 Redis 数据
+    command: redis-server --appendonly yes  # 开启 AOF 持久化
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+# ============================================================
+# 数据卷定义
+# ============================================================
+# 【学习要点】Named Volume vs Bind Mount
+#   Named Volume (redis-data:/data): Docker 管理，性能好，数据在 Docker 内部存储
+#   Bind Mount (./mysql-data:/var/lib/mysql): 直接映射宿主机目录，可以直接访问文件
+volumes:
+  redis-data:

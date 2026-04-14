@@ -1,0 +1,133 @@
+# k8s/deployment.yaml — Kubernetes Deployment 配置
+#
+# 【架构知识】K8s 核心概念
+# Deployment（部署）控制 Pod 的创建、更新和扩缩容
+# Pod 是 K8s 最小调度单位，包含一个或多个容器
+#
+# 层级关系：
+#   Deployment → ReplicaSet → Pod → Container
+#   Deployment 管理"期望状态"，ReplicaSet 维护"副本数"，Pod 运行"容器"
+#
+# 类比前端：
+#   Deployment 类似 PM2 的 cluster mode
+#   replicas: 3 类似 pm2 start app.js -i 3
+
+apiVersion: apps/v1              # API 版本（apps/v1 是 Deployment 的稳定版本）
+kind: Deployment                 # 资源类型
+metadata:
+  name: shorturl-api             # Deployment 名称
+  labels:
+    app: shorturl                # 标签，用于 Service 选择器匹配
+    version: v1                  # 版本标签（灰度发布时用）
+spec:
+  replicas: 3                    # 期望副本数 = 同时运行 3 个 Pod
+  # 【学习要点】副本数的考量
+  #   最少 2 个：一个挂了另一个兜底（高可用）
+  #   通常 3 个：允许一个维护、一个故障，还有一个服务
+  #   根据 QPS 和单 Pod 承载能力决定上限
+
+  # 选择器：告诉 Deployment 管理哪些 Pod
+  # 必须和 template.metadata.labels 匹配
+  selector:
+    matchLabels:
+      app: shorturl
+
+  # 滚动更新策略
+  # 【学习要点】滚动更新 vs 蓝绿部署 vs 金丝雀发布
+  #   滚动更新（Rolling Update）：逐步替换旧 Pod（默认策略）
+  #   蓝绿部署（Blue-Green）：同时运行新旧两套，切换流量
+  #   金丝雀发布（Canary）：先给 1% 流量用新版本，观察无误后全量
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                # 更新时最多多出 1 个 Pod（3+1=4）
+      maxUnavailable: 0          # 更新时不允许有 Pod 不可用（保证服务不中断）
+
+  template:
+    metadata:
+      labels:
+        app: shorturl            # Pod 标签（必须和 selector.matchLabels 一致）
+    spec:
+      containers:
+      - name: shorturl-api
+        image: shorturl:latest   # 镜像名称（本地构建）
+        # 【注意】imagePullPolicy: Never 表示只用本地镜像，不从远程拉取
+        # 适用于本地开发/学习环境（Docker Hub 不可用时）
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080    # 容器暴露的端口
+          protocol: TCP
+
+        # 环境变量（从 ConfigMap 注入）
+        # 【学习要点】K8s 管理配置的三种方式：
+        #   1. ConfigMap — 非敏感配置（数据库地址、端口）
+        #   2. Secret — 敏感配置（密码、API Key）
+        #   3. 环境变量直接写 — 仅用于不变的值
+        envFrom:
+        - configMapRef:
+            name: shorturl-config  # 引用 ConfigMap（见 configmap.yaml）
+
+        # ============================================================
+        # 资源限制（Resources）
+        # ============================================================
+        # 【学习要点】requests vs limits
+        #   requests: 调度时的"最低保证"。K8s 根据 requests 决定 Pod 放在哪个 Node
+        #   limits: 运行时的"硬上限"。超过 memory limits → OOM Kill；超过 CPU limits → 被限制（throttle）
+        #
+        # 设置原则：
+        #   CPU: requests = limits（避免 throttle 导致延迟抖动）
+        #   Memory: requests < limits（允许突发内存使用）
+        #   不设 limits → Pod 可能吃光 Node 资源，影响其他服务
+        resources:
+          requests:
+            cpu: "100m"          # 100 毫核 = 0.1 个 CPU 核心
+            memory: "64Mi"       # 64 MiB 内存
+          limits:
+            cpu: "500m"          # 最多 0.5 个 CPU 核心
+            memory: "128Mi"      # 最多 128 MiB 内存
+            # 【注意】Go 程序内存占用通常很小（相比 Java/Node）
+            # 128Mi 对于简单的 API 服务绰绰有余
+
+        # ============================================================
+        # 健康检查探针（Probes）
+        # ============================================================
+
+        # Liveness Probe（存活探针）
+        # 【学习要点】回答"容器是否还活着？"
+        # 失败动作：重启容器（kill + restart）
+        # 场景：程序死锁、无响应等无法自愈的故障
+        livenessProbe:
+          httpGet:
+            path: /health        # 调用 GET /health 接口
+            port: 8080
+          initialDelaySeconds: 10  # 容器启动后等 10 秒再开始探测
+          periodSeconds: 15        # 每 15 秒探测一次
+          timeoutSeconds: 3        # 单次探测超时 3 秒
+          failureThreshold: 3     # 连续 3 次失败才认为不健康
+
+        # Readiness Probe（就绪探针）
+        # 【学习要点】回答"容器是否可以接收流量？"
+        # 失败动作：从 Service 的 Endpoints 中移除（不再分配流量），但不重启
+        # 场景：启动慢、数据库连接未就绪、依赖服务不可用
+        # 和 Liveness 的区别：
+        #   Liveness 失败 → 重启（认为容器坏了）
+        #   Readiness 失败 → 暂停流量（认为容器还在准备中）
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5   # 比 liveness 早一点开始
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+
+        # Startup Probe（启动探针，K8s 1.18+）
+        # 【学习要点】保护启动慢的容器
+        # Startup Probe 成功之前，Liveness 和 Readiness 不会执行
+        # 防止启动慢的容器被 Liveness Probe 误杀
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 12     # 5s × 12 = 最多等 60 秒启动

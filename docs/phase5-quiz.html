@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phase 5 · CI/CD + 可观测性 · 交互式学习</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --text: #e6edf3; --text-muted: #8b949e; --text-dim: #484f58;
+    --accent: #58a6ff; --accent-bg: rgba(56,139,253,.15);
+    --green: #3fb950; --green-bg: rgba(46,160,67,.15);
+    --red: #f85149; --red-bg: rgba(248,81,73,.15);
+    --orange: #d29922; --orange-bg: rgba(187,128,9,.15);
+    --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; max-width: 900px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 28px; margin-bottom: 8px; } h2 { font-size: 22px; margin: 32px 0 16px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  h3 { font-size: 17px; margin: 20px 0 10px; }
+  p, li { color: var(--text); margin-bottom: 8px; }
+  code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-size: 13px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--accent); }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 12px 0; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--text); }
+  pre .kw { color: #ff7b72; } pre .fn { color: #d2a8ff; } pre .str { color: #a5d6ff; } pre .cmt { color: var(--text-dim); } pre .type { color: #79c0ff; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0 24px; }
+  .nav-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 13px; transition: all .2s; }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .nav-btn.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .progress-bar { background: var(--surface); border-radius: 8px; height: 8px; margin: 16px 0; overflow: hidden; }
+  .progress-fill { background: var(--green); height: 100%; border-radius: 8px; transition: width .4s ease; }
+  .progress-text { font-size: 13px; color: var(--text-muted); text-align: right; }
+  .section { display: none; } .section.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 12px 0; }
+  .card-title { font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; display: inline-block; }
+  .tag-ci { background: var(--accent-bg); color: var(--accent); }
+  .tag-prom { background: var(--green-bg); color: var(--green); }
+  .tag-log { background: var(--orange-bg); color: var(--orange); }
+  .quiz { margin: 16px 0; } .quiz-q { font-weight: 600; margin-bottom: 12px; font-size: 15px; }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-opt { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; cursor: pointer; transition: all .2s; font-size: 14px; }
+  .quiz-opt:hover:not(.answered) { border-color: var(--accent); background: var(--accent-bg); }
+  .quiz-opt.correct { border-color: var(--green); background: var(--green-bg); }
+  .quiz-opt.wrong { border-color: var(--red); background: var(--red-bg); }
+  .quiz-opt.answered { cursor: default; }
+  .quiz-explain { margin-top: 12px; padding: 12px 16px; border-radius: 8px; font-size: 13px; display: none; line-height: 1.6; }
+  .quiz-explain.show { display: block; }
+  .quiz-explain.correct-explain { background: var(--green-bg); border: 1px solid rgba(46,160,67,.3); }
+  .quiz-explain.wrong-explain { background: var(--red-bg); border: 1px solid rgba(248,81,73,.3); }
+  .match-game { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .match-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; cursor: pointer; font-size: 13px; text-align: center; transition: all .2s; }
+  .match-item:hover { border-color: var(--accent); } .match-item.selected { border-color: var(--accent); background: var(--accent-bg); }
+  .match-item.matched { border-color: var(--green); background: var(--green-bg); cursor: default; opacity: .7; }
+  .match-item.wrong-match { border-color: var(--red); background: var(--red-bg); animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-4px); } }
+  .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 16px 0; font-family: 'SF Mono', monospace; font-size: 13px; line-height: 1.4; overflow-x: auto; white-space: pre; color: var(--text-muted); }
+  .diagram .highlight { color: var(--accent); font-weight: 600; }
+  .code-challenge { margin: 16px 0; }
+  .code-input { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; font-family: 'SF Mono', monospace; font-size: 14px; resize: vertical; min-height: 44px; }
+  .code-input:focus { outline: none; border-color: var(--accent); }
+  .check-btn { background: var(--accent); color: #fff; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; margin-top: 8px; font-weight: 500; }
+  .code-result { margin-top: 8px; font-size: 13px; padding: 8px 12px; border-radius: 6px; display: none; }
+  .scoreboard { background: linear-gradient(135deg, rgba(56,139,253,.1), rgba(188,140,255,.1)); border: 1px solid var(--border); border-radius: 12px; padding: 24px; text-align: center; margin: 24px 0; }
+  .score-big { font-size: 48px; font-weight: 700; color: var(--accent); }
+  .score-label { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+  .score-detail { display: flex; justify-content: center; gap: 32px; margin-top: 16px; }
+  .score-item { text-align: center; } .score-item .num { font-size: 24px; font-weight: 600; } .score-item .label { font-size: 12px; color: var(--text-muted); }
+  .restart-btn { background: var(--accent); color: #fff; border: none; padding: 10px 28px; border-radius: 8px; cursor: pointer; font-size: 14px; margin-top: 20px; font-weight: 500; }
+  .subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+  @media (max-width: 600px) { body { padding: 16px; } .match-game { grid-template-columns: 1fr; } h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+
+<h1>Phase 5 · CI/CD + 可观测性 · 交互式学习</h1>
+<p class="subtitle">覆盖 GitHub Actions、Prometheus 指标、可观测性、结构化日志 — 共 4 个模块</p>
+
+<div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+<div class="progress-text" id="progressText">0 / 4 模块完成</div>
+<div class="nav" id="nav"></div>
+
+<!-- ==================== Module 1: CI/CD ==================== -->
+<div class="section" id="sec-0">
+<h2>一、GitHub Actions CI 流水线</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-ci">CI</span> 流水线设计：快速失败原则</div>
+  <div class="diagram">
+push / PR 触发
+    │
+    ▼
+┌─────────┐   ┌─────────┐   ┌─────────┐   ┌─────────┐
+│  <span class="highlight">Lint</span>   │──→│  <span class="highlight">Test</span>   │──→│ <span class="highlight">Build</span>   │──→│ <span class="highlight">Docker</span>  │
+│  ~5s    │   │  ~60s   │   │  ~30s   │   │  ~120s  │
+│ 格式检查 │   │ 逻辑检查 │   │ 编译检查 │   │ 镜像构建 │
+└─────────┘   └─────────┘   └─────────┘   └─────────┘
+     ↓ 失败        ↓ 失败        ↓ 失败        ↓ 失败
+   <span style="color:var(--red)">PR 被阻止</span>   <span style="color:var(--red)">PR 被阻止</span>   <span style="color:var(--red)">PR 被阻止</span>   <span style="color:var(--red)">PR 被阻止</span>
+  </div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q1: 为什么 CI 流水线中 lint 放在最前面？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">lint 依赖最少</div>
+    <div class="quiz-opt" data-correct="true">lint 最快（秒级），快速失败节省后续步骤的时间和资源</div>
+    <div class="quiz-opt" data-correct="false">lint 最重要</div>
+    <div class="quiz-opt" data-correct="false">GitHub Actions 要求的顺序</div>
+  </div>
+  <div class="quiz-explain">快速失败原则：把最快的检查放最前面。代码格式都不对就没必要花几分钟跑测试。越早发现问题，开发者越早得到反馈，CI 资源也越省。</div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q2: <code>go test -race</code> 的作用是什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">让测试跑得更快</div>
+    <div class="quiz-opt" data-correct="false">只运行并发相关的测试</div>
+    <div class="quiz-opt" data-correct="true">检测数据竞争：多个 goroutine 同时读写同一变量</div>
+    <div class="quiz-opt" data-correct="false">测试 API 响应速度</div>
+  </div>
+  <div class="quiz-explain"><code>-race</code> 开启 Go 的竞态检测器（基于 Google Thread Sanitizer）。它在每个内存访问处插入检测代码，运行时发现数据竞争就报错。开销约 2x CPU + 5-10x 内存，所以通常只在 CI 中使用，不在本地开发时开。</div>
+</div>
+
+<div class="quiz" data-module="0">
+  <div class="quiz-q">Q3: GitHub Actions 中 <code>services</code> 的作用？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="true">启动测试依赖的容器（如 MySQL、Redis），类似 docker-compose</div>
+    <div class="quiz-opt" data-correct="false">定义微服务架构</div>
+    <div class="quiz-opt" data-correct="false">部署到生产环境</div>
+    <div class="quiz-opt" data-correct="false">缓存构建依赖</div>
+  </div>
+  <div class="quiz-explain"><code>services</code> 在 CI 环境中启动 Docker 容器作为测试依赖。GitHub Actions 管理这些容器的生命周期（创建、健康检查、销毁），测试代码可以通过 <code>localhost:3306</code> 连接。效果类似 docker-compose，但由 CI 系统管理。</div>
+</div>
+</div>
+
+<!-- ==================== Module 2: Prometheus ==================== -->
+<div class="section" id="sec-1">
+<h2>二、Prometheus 指标</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-prom">Prom</span> 四种指标类型</div>
+  <pre><span class="cmt">// Counter — 只增不减的计数器</span>
+httpRequestsTotal.<span class="fn">WithLabelValues</span>(<span class="str">"POST"</span>, <span class="str">"/shorten"</span>, <span class="str">"201"</span>).<span class="fn">Inc</span>()
+
+<span class="cmt">// Gauge — 可增可减的仪表盘</span>
+activeConnections.<span class="fn">Set</span>(<span class="num">42</span>)
+
+<span class="cmt">// Histogram — 数据分布（延迟分桶）</span>
+requestDuration.<span class="fn">WithLabelValues</span>(<span class="str">"GET"</span>, <span class="str">"/:code"</span>).<span class="fn">Observe</span>(<span class="num">0.023</span>)
+<span class="cmt">// Buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s]</span>
+<span class="cmt">// 由此计算 P50/P95/P99 分位数</span>
+
+<span class="cmt">// Summary — 类似 Histogram（不推荐，无法跨实例聚合）</span></pre>
+</div>
+
+<h3>连线题：Prometheus 概念配对</h3>
+<div class="match-game" id="matchProm">
+  <div class="match-item" data-pair="1">Counter</div>
+  <div class="match-item" data-pair="2">Histogram</div>
+  <div class="match-item" data-pair="3">c.FullPath()</div>
+  <div class="match-item" data-pair="4">init()</div>
+  <div class="match-item" data-pair="1">只增不减，记录请求总数</div>
+  <div class="match-item" data-pair="2">分桶统计，计算 P50/P95/P99</div>
+  <div class="match-item" data-pair="3">用路由模板避免指标爆炸</div>
+  <div class="match-item" data-pair="4">包导入时自动注册指标</div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q4: Prometheus Histogram vs Summary，分布式系统应该用哪个？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="true">Histogram — 可跨实例聚合（服务端计算分位数）</div>
+    <div class="quiz-opt" data-correct="false">Summary — 计算更精确</div>
+    <div class="quiz-opt" data-correct="false">都一样，随便选</div>
+    <div class="quiz-opt" data-correct="false">两个都不用，用 Counter 就够了</div>
+  </div>
+  <div class="quiz-explain">Histogram 在服务端（Prometheus）计算分位数，可以把多个实例的数据聚合计算。Summary 在客户端计算，多个实例的 P99 无法合并为全局 P99。分布式系统有多个实例，必须用 Histogram。</div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q5: 用 <code>c.Request.URL.Path</code> 而非 <code>c.FullPath()</code> 做指标标签会导致什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">性能下降</div>
+    <div class="quiz-opt" data-correct="false">标签值不准确</div>
+    <div class="quiz-opt" data-correct="true">指标爆炸（每个短码一个时间序列，可能有几十万个）</div>
+    <div class="quiz-opt" data-correct="false">编译错误</div>
+  </div>
+  <div class="quiz-explain"><code>c.Request.URL.Path</code> 返回实际路径（如 /abc123, /xyz789），每个短码都是一个独立的时间序列。10 万个短码 = 10 万个时间序列，Prometheus 内存会爆炸。<code>c.FullPath()</code> 返回路由模板 <code>/:code</code>，所有短码聚合为一个指标。</div>
+</div>
+
+<div class="quiz" data-module="1">
+  <div class="quiz-q">Q6: P95 延迟 = 100ms 意味着什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">平均延迟是 100ms</div>
+    <div class="quiz-opt" data-correct="false">最大延迟是 100ms</div>
+    <div class="quiz-opt" data-correct="true">95% 的请求在 100ms 内完成，5% 的请求超过 100ms</div>
+    <div class="quiz-opt" data-correct="false">95 个请求耗时 100ms</div>
+  </div>
+  <div class="quiz-explain">P95（第 95 百分位）表示 95% 的请求延迟低于此值。它比平均值更有意义：平均延迟 50ms，但可能有 5% 的请求延迟 5 秒（被平均值掩盖了）。SLO 通常用 P95 或 P99 定义服务质量目标。</div>
+</div>
+</div>
+
+<!-- ==================== Module 3: 可观测性 ==================== -->
+<div class="section" id="sec-2">
+<h2>三、可观测性三大支柱</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-prom">O11y</span> Metrics + Logging + Tracing 配合</div>
+  <div class="diagram">
+<span class="highlight">1. Metrics 发现异常</span>
+   Grafana 看板：P99 延迟从 50ms 飙升到 2s
+   告警触发：http_request_duration_seconds P99 > 1s
+
+<span class="highlight">2. Logging 定位原因</span>
+   搜索日志：level=ERROR AND time > 10:00
+   发现：{"msg":"MySQL timeout","query":"SELECT...","duration":"1.8s"}
+
+<span class="highlight">3. Tracing 精确定位</span>
+   查看链路：请求 → API Gateway → Shortener → MySQL(慢查询!)
+   根因：idx_original_url 索引失效，全表扫描
+  </div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q7: "P99 延迟飙升但 P50 正常"说明什么？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">所有请求都变慢了</div>
+    <div class="quiz-opt" data-correct="true">少数请求（约 1%）变得很慢，大部分请求正常</div>
+    <div class="quiz-opt" data-correct="false">监控数据不准确</div>
+    <div class="quiz-opt" data-correct="false">服务器 CPU 满了</div>
+  </div>
+  <div class="quiz-explain">P50 正常说明一半的请求没问题。P99 飙升说明有约 1% 的请求延迟异常高。可能的原因：某些热点 key 缓存过期导致 cache miss；MySQL 慢查询；GC 停顿。需要看日志和链路追踪定位具体请求。</div>
+</div>
+
+<div class="quiz" data-module="2">
+  <div class="quiz-q">Q8: Prometheus 的数据采集方式是？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">应用主动推送指标到 Prometheus（Push）</div>
+    <div class="quiz-opt" data-correct="true">Prometheus 定期拉取应用的 /metrics 端点（Pull）</div>
+    <div class="quiz-opt" data-correct="false">通过消息队列传输</div>
+    <div class="quiz-opt" data-correct="false">读取应用日志文件</div>
+  </div>
+  <div class="quiz-explain">Prometheus 用 Pull（拉取）模式：定期（默认 15s）访问应用的 <code>/metrics</code> HTTP 端点获取指标数据。Pull 模式的好处：应用不需要知道 Prometheus 的地址；Prometheus 挂了不影响应用；方便做服务发现。</div>
+</div>
+</div>
+
+<!-- ==================== Module 4: 结构化日志 ==================== -->
+<div class="section" id="sec-3">
+<h2>四、结构化日志与 Go init()</h2>
+
+<div class="card">
+  <div class="card-title"><span class="tag tag-log">Log</span> 非结构化 vs 结构化日志</div>
+  <pre><span class="cmt">// 非结构化日志（难以搜索和聚合）</span>
+log.<span class="fn">Printf</span>(<span class="str">"request failed: %s, status=%d"</span>, path, status)
+<span class="cmt">// 输出: 2024/01/01 request failed: /api/v1/shorten, status=500</span>
+
+<span class="cmt">// 结构化日志（机器可读，支持字段查询）</span>
+slog.<span class="fn">Error</span>(<span class="str">"request failed"</span>,
+    <span class="str">"path"</span>, path,
+    <span class="str">"status"</span>, status,
+    <span class="str">"duration_ms"</span>, duration,
+)
+<span class="cmt">// 输出: {"time":"...","level":"ERROR","msg":"request failed",</span>
+<span class="cmt">//        "path":"/api/v1/shorten","status":500,"duration_ms":23}</span>
+
+<span class="cmt">// ELK/Loki 可以按字段查询：</span>
+<span class="cmt">// level=ERROR AND status>=500 AND duration_ms>1000</span></pre>
+</div>
+
+<div class="quiz" data-module="3">
+  <div class="quiz-q">Q9: Go 的 <code>init()</code> 函数什么时候执行？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">main() 函数之后</div>
+    <div class="quiz-opt" data-correct="true">main() 函数之前，包被 import 时自动执行</div>
+    <div class="quiz-opt" data-correct="false">需要显式调用 init()</div>
+    <div class="quiz-opt" data-correct="false">第一次使用包中的函数时</div>
+  </div>
+  <div class="quiz-explain"><code>init()</code> 在 <code>main()</code> 之前按包的依赖顺序自动执行。本项目中 <code>metrics.go</code> 的 <code>init()</code> 注册 Prometheus 指标，只要 import 了 middleware 包就会自动完成注册。每个包可以有多个 <code>init()</code> 函数。</div>
+</div>
+
+<div class="quiz" data-module="3">
+  <div class="quiz-q">Q10: 结构化日志相比传统日志的核心优势？</div>
+  <div class="quiz-options">
+    <div class="quiz-opt" data-correct="false">输出更少，节省磁盘</div>
+    <div class="quiz-opt" data-correct="true">机器可解析，支持字段级别的查询、过滤和自动告警</div>
+    <div class="quiz-opt" data-correct="false">人类阅读更方便</div>
+    <div class="quiz-opt" data-correct="false">写入性能更高</div>
+  </div>
+  <div class="quiz-explain">结构化日志（JSON 格式）可以被 ELK（Elasticsearch/Logstash/Kibana）或 Loki 自动解析。支持按字段查询如 <code>level=ERROR AND status>=500</code>，传统日志只能做文本搜索。自动告警规则也可以基于结构化字段定义。</div>
+</div>
+
+<h3>填空题：Prometheus 指标定义</h3>
+<div class="code-challenge">
+  <p>定义一个名为 "http_requests_total" 的 Counter 指标：</p>
+  <input class="code-input" id="fill1" placeholder="prometheus.NewCounterVec(___)" />
+  <button class="check-btn" onclick="checkFill('fill1','CounterOpts,http_requests_total','prometheus.NewCounterVec(prometheus.CounterOpts{Name: &quot;http_requests_total&quot;, Help: &quot;...&quot;}, []string{&quot;method&quot;, &quot;path&quot;, &quot;status&quot;})')">检查</button>
+  <div class="code-result" id="fill1-result"></div>
+</div>
+</div>
+
+<!-- ==================== Score ==================== -->
+<div class="section" id="sec-score">
+<h2>学习完成</h2>
+<div class="scoreboard">
+  <div class="score-big" id="finalScore">0%</div>
+  <div class="score-label">正确率</div>
+  <div class="score-detail">
+    <div class="score-item"><div class="num" id="correctCount" style="color:var(--green)">0</div><div class="label">正确</div></div>
+    <div class="score-item"><div class="num" id="wrongCount" style="color:var(--red)">0</div><div class="label">错误</div></div>
+    <div class="score-item"><div class="num" id="matchScore" style="color:var(--orange)">0</div><div class="label">连线配对</div></div>
+  </div>
+  <button class="restart-btn" onclick="location.reload()">重新开始</button>
+</div>
+</div>
+
+<script>
+const MODULES = ['CI/CD', 'Prometheus', '可观测性', '日志 & init()'];
+let correctAnswers = 0, wrongAnswers = 0, completedModules = new Set(), matchedPairs = 0;
+const totalPairs = 4;
+
+const nav = document.getElementById('nav');
+MODULES.forEach((name, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'nav-btn' + (i === 0 ? ' active' : '');
+  btn.textContent = name; btn.onclick = () => showSection(i); nav.appendChild(btn);
+});
+const scoreBtn = document.createElement('button');
+scoreBtn.className = 'nav-btn'; scoreBtn.textContent = '成绩单';
+scoreBtn.onclick = () => showScore(); nav.appendChild(scoreBtn);
+document.getElementById('sec-0').classList.add('active');
+
+function showSection(idx) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + idx).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+}
+function showScore() {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-score').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  scoreBtn.classList.add('active');
+  const total = correctAnswers + wrongAnswers;
+  document.getElementById('finalScore').textContent = (total > 0 ? Math.round(correctAnswers / total * 100) : 0) + '%';
+  document.getElementById('correctCount').textContent = correctAnswers;
+  document.getElementById('wrongCount').textContent = wrongAnswers;
+  document.getElementById('matchScore').textContent = matchedPairs + '/' + totalPairs;
+}
+function updateProgress() {
+  MODULES.forEach((_, i) => {
+    const quizzes = document.querySelectorAll(`#sec-${i} .quiz`);
+    if (quizzes.length > 0 && [...quizzes].every(q => q.classList.contains('done'))) completedModules.add(i);
+  });
+  const pct = Math.round(completedModules.size / MODULES.length * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = completedModules.size + ' / ' + MODULES.length + ' 模块完成';
+}
+
+document.querySelectorAll('.quiz-opt').forEach(opt => {
+  opt.addEventListener('click', function() {
+    const quiz = this.closest('.quiz'); if (quiz.classList.contains('done')) return;
+    const explain = quiz.querySelector('.quiz-explain');
+    quiz.querySelectorAll('.quiz-opt').forEach(o => { o.classList.add('answered'); if (o.dataset.correct === 'true') o.classList.add('correct'); });
+    if (this.dataset.correct === 'true') { correctAnswers++; explain.classList.add('correct-explain'); }
+    else { this.classList.add('wrong'); wrongAnswers++; explain.classList.add('wrong-explain'); }
+    explain.classList.add('show'); quiz.classList.add('done'); updateProgress();
+  });
+});
+
+function checkFill(inputId, keywords, answer) {
+  const input = document.getElementById(inputId), result = document.getElementById(inputId + '-result');
+  const value = input.value.trim(), keys = keywords.split(',');
+  const allMatch = keys.every(k => value.toLowerCase().includes(k.toLowerCase()));
+  result.style.display = 'block';
+  if (allMatch && value.length > 3) { result.style.background = 'var(--green-bg)'; result.style.color = 'var(--green)'; result.textContent = '\u2713 正确！完整写法：' + answer; }
+  else { result.style.background = 'var(--orange-bg)'; result.style.color = 'var(--orange)'; result.textContent = '参考答案：' + answer; }
+}
+
+(function initMatch() {
+  const container = document.getElementById('matchProm'); if (!container) return;
+  const items = [...container.children], right = items.slice(4);
+  for (let i = right.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [right[i], right[j]] = [right[j], right[i]]; }
+  right.forEach(item => container.appendChild(item));
+  let selected = null;
+  container.querySelectorAll('.match-item').forEach(item => {
+    item.addEventListener('click', function() {
+      if (this.classList.contains('matched')) return;
+      if (!selected) { selected = this; this.classList.add('selected'); }
+      else {
+        if (selected === this) { selected.classList.remove('selected'); selected = null; return; }
+        if (selected.dataset.pair === this.dataset.pair) { selected.classList.remove('selected'); selected.classList.add('matched'); this.classList.add('matched'); matchedPairs++; }
+        else { selected.classList.remove('selected'); this.classList.add('wrong-match'); selected.classList.add('wrong-match'); const s = selected; setTimeout(() => { this.classList.remove('wrong-match'); s.classList.remove('wrong-match'); }, 400); }
+        selected = null;
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
