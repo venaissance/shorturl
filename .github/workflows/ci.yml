@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest        # 使用 GitHub 提供的 Ubuntu 虚拟机
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4   # 拉取代码（每个 job 都在全新环境，需要重新拉取）
+      uses: actions/checkout@v6   # 拉取代码（每个 job 都在全新环境，需要重新拉取）
 
     - name: Setup Go
       uses: actions/setup-go@v5  # 安装 Go 运行环境
@@ -87,7 +87,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Setup Go
       uses: actions/setup-go@v5
@@ -118,7 +118,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Setup Go
       uses: actions/setup-go@v5
@@ -153,7 +153,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     # 只构建镜像，不推送到 registry
     # 【注意】因为没有配置 Docker Registry（如 DockerHub/ECR）
