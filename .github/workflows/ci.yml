@@ -137,7 +137,7 @@ jobs:
     # 【学习要点】Artifact 是 CI 的"构建产物"
     # 可以在 GitHub Actions 页面下载
     - name: Upload artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: shorturl-binary
         path: bin/shorturl
