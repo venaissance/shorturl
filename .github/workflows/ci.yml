@@ -46,7 +46,7 @@ jobs:
     # 集成了 50+ 个 linter（代码检查器），一条命令全部跑
     # 类比前端：类似 ESLint，但 golangci-lint 更快（并行执行）
     - name: Run golangci-lint
-      uses: golangci/golangci-lint-action@v6
+      uses: golangci/golangci-lint-action@v9
       with:
         version: latest
 
